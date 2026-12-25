@@ -42,6 +42,14 @@ test('region names cannot become Markdown or workflow commands',()=>{
  assert.equal(row.split('|').length,7);assert.equal(row.split('`').length,3);assert.doesNotMatch(row,/[<\[]/);
  assert.ok(line.length<200);
 });
+test('action.yml description stays below the 125 characters that GitHub Marketplace allows',()=>{
+ const lines=fs.readFileSync(path.join(__dirname,'action.yml'),'utf8').split(/\r?\n/),found=lines.filter(l=>l.startsWith('description:'));
+ assert.equal(found.length,1);
+ const text=found[0].slice('description:'.length).trim(),next=lines[lines.indexOf(found[0])+1];
+ assert.match(text,/^[A-Za-z]/,'keep the description a plain value on one line, so that this check can measure it');
+ assert.match(next,/^\S/,'keep the description on one line');
+ assert.ok([...text].length<125,`description has ${[...text].length} characters; the limit is below 125`);
+});
 test('unknown versions cannot execute; immutable pin selects a direct download URL',()=>{
  assert.throws(()=>releaseAsset('999.999.999',{}),/pinned/);
  for(const v of ['latest','../escape','0.3.6\n'])assert.throws(()=>releaseAsset(v,{}));
