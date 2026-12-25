@@ -11,6 +11,7 @@ test('stderr warnings do not override valid outcomes; errors and contradictions 
   assert.equal(validateResult({status,stdout:JSON.stringify(report),stderr:'Warning: ignored extra CA certificate'}).status,report.status);
  }
  for(const result of [{status:1,stdout:JSON.stringify(valid)},{status:2,stdout:JSON.stringify(valid)},{status:0,stdout:'invalid'},{status:0,stdout:JSON.stringify({...valid,schemaVersion:2})},{status:null,error:Error('timeout')}])assert.throws(()=>validateResult(result));
+ assert.throws(()=>validateResult({status:null,error:Error('spawnSync node ENOBUFS'),stderr:'License notice'}),/ENOBUFS License notice/);
 });
 test('unknown versions cannot execute; immutable pin selects a direct download URL',()=>{
  assert.throws(()=>releaseAsset('999.999.999',{}),/pinned/);
@@ -38,6 +39,13 @@ test('offline and online archives share pin validation; warning-only never masks
   assert.match(await run(valid,0),/result=pass/);
   const exceeded={...valid,status:'budget_exceeded',violations:[{memory:'ram',metric:'growth_bytes',actual:1,limit:0}]};
   assert.match(await run(exceeded,2),/result=budget-exceeded/);
+  const details='x'.repeat(5*1024*1024);
+  for(const [report,code] of [[valid,0],[exceeded,2]]) {
+   await run({...report,details},code);
+   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,process.env.INPUT_REPORT),'utf8')),{...report,details},'large reports must stay complete');
+  }
+  assert.match(await run({...valid,details:'x'.repeat(16*1024*1024)},1),/result=error/);
+  assert.equal(fs.existsSync(path.join(dir,process.env.INPUT_REPORT)),false,'an oversized report must not be saved');
   process.env['INPUT_FAIL-ON-BUDGET-EXCEEDED']='false';
   assert.equal(annotations.length,0,'enforced violations must not emit warning-only annotations');
   process.env.GITHUB_STEP_SUMMARY=path.join(dir,'summary');
