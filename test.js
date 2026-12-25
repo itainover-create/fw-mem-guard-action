@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
-const {main,releaseAsset,validateResult,unpack}=require('./run');
+const {main,releaseAsset,validateResult,unpack,logLines,summary}=require('./run');
 const version='0.3.6';
 const valid={schemaVersion:1,status:'pass',baseline:{flash:1,ram:1},current:{flash:2,ram:2},delta:{flash:1,ram:1},violations:[]};
 test('stderr warnings do not override valid outcomes; errors and contradictions fail',()=>{
@@ -12,6 +12,35 @@ test('stderr warnings do not override valid outcomes; errors and contradictions 
  }
  for(const result of [{status:1,stdout:JSON.stringify(valid)},{status:2,stdout:JSON.stringify(valid)},{status:0,stdout:'invalid'},{status:0,stdout:JSON.stringify({...valid,schemaVersion:2})},{status:null,error:Error('timeout')}])assert.throws(()=>validateResult(result));
  assert.throws(()=>validateResult({status:null,error:Error('spawnSync node ENOBUFS'),stderr:'License notice'}),/ENOBUFS License notice/);
+});
+test('log and job summary name each exceeded budget with its actual value, limit and overage',()=>{
+ const check=(memory,metric,actual,limit,region)=>({memory,...(region?{region}:{}),metric,actual,limit,basis:'region_extent'});
+ const checks=[check('flash','usage_bytes',20148,65536),check('flash','growth_bytes',13468,65536),check('flash','growth_bytes',13468,4096,'FLASH')];
+ const report={...valid,status:'budget_exceeded',violations:[{memory:'flash',region:'FLASH',metric:'growth_bytes',actual:13468,limit:4096}],budgetChecks:checks};
+ assert.equal(validateResult({status:2,stdout:JSON.stringify(report)}).status,'budget_exceeded');
+ const lines=logLines(report),text=summary(report);
+ assert.equal(lines.length,3);
+ assert.equal(lines[0],'FW Mem Guard: EXCEEDED Flash growth, region FLASH: actual 13,468 B, limit 4,096 B, over by 9,372 B');
+ assert.equal(lines[1],'FW Mem Guard: OK Flash total, all regions: actual 20,148 B, limit 65,536 B');
+ assert.ok(text.includes('| Flash growth | `FLASH` | 13,468 B | 4,096 B | **Exceeded by 9,372 B** |'));
+ const pass={...valid,budgetChecks:[check('flash','growth_bytes',32,4096,'FLASH'),check('ram','growth_bytes',4096,4096)]};
+ assert.ok(summary(pass).includes('| Flash growth | `FLASH` | 32 B | 4,096 B | OK |'));
+ assert.ok(summary(pass).includes('| RAM growth | All | 4,096 B | 4,096 B | OK |'),'equality with a limit passes');
+ assert.ok(!logLines(pass).join().includes('EXCEEDED'));
+ // Older pinned CLI versions may report violations only.
+ const older={...report,budgetChecks:undefined};
+ assert.deepEqual(logLines(older),[lines[0]]);
+ assert.ok(!summary(valid).includes('| Budget |'));
+ for(const budgetChecks of [checks.slice(0,2),{},[null],[{...checks[2],actual:'13468'}],[{...checks[2],metric:'other'}],[{...checks[2],region:1}]])
+  assert.throws(()=>validateResult({status:2,stdout:JSON.stringify({...report,budgetChecks})}),/budget check/);
+});
+test('region names cannot become Markdown or workflow commands',()=>{
+ const region='##[error]|`<b>::set-output\n'+'x'.repeat(100);
+ const report={...valid,status:'budget_exceeded',violations:[{memory:'ram',region,metric:'usage_bytes',actual:2,limit:1}]};
+ const [line]=logLines(report),row=summary(report).split('\n').find(l=>l.startsWith('| RAM total'));
+ assert.doesNotMatch(line,/##\[|::|\n|`|</);
+ assert.equal(row.split('|').length,7);assert.equal(row.split('`').length,3);assert.doesNotMatch(row,/[<\[]/);
+ assert.ok(line.length<200);
 });
 test('unknown versions cannot execute; immutable pin selects a direct download URL',()=>{
  assert.throws(()=>releaseAsset('999.999.999',{}),/pinned/);
