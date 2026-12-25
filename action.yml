@@ -10,7 +10,7 @@ inputs:
     default: firmware.fwmg.json
   version:
     description: Exact CLI release version; floating versions are rejected.
-    default: 0.3.7
+    default: 0.6.0
   cli-archive:
     description: Local original CLI tar.gz; verified against the pinned digest. No network requests when set.
     required: false

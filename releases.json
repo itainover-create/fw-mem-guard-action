@@ -8,5 +8,10 @@
     "linux-x64": {
       "sha256": "09502c46b027b92b60c36b7442a82407e870faaa3a02ca0befeb22bc44632184"
     }
+  },
+  "0.6.0": {
+    "linux-x64": {
+      "sha256": "446158f79173cfaa78f77691c5cee55bcf4bc145a5ff8908816ac4b8a382ca13"
+    }
   }
 }

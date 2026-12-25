@@ -7,6 +7,8 @@ const crypto = require('node:crypto');
 const {spawnSync} = require('node:child_process');
 const repository = 'itainover-create/fw-mem-guard';
 const maxDownload = 128 * 1024 * 1024;
+// The CLI accepts up to 4 MiB of compact engine JSON and prints it indented, less than 3 times larger.
+const maxReport = 16 * 1024 * 1024;
 
 const releases = require('./releases.json');
 function releaseAsset(version, registry = releases) {
@@ -53,7 +55,7 @@ function unpack(archive, directory, version) {
   return path.join(directory, root);
 }
 function validateResult(result) {
-  if (result.error || ![0,2].includes(result.status)) throw new Error('CLI failed before producing a valid comparison. '+(result.stderr || result.error?.message || '').trim());
+  if (result.error || ![0,2].includes(result.status)) throw new Error('CLI failed before producing a valid comparison. '+[result.error?.message, result.stderr].filter(Boolean).join(' ').trim());
   let report;
   try {report = JSON.parse(result.stdout);} catch {throw new Error('CLI did not return JSON.');}
   if (report.schemaVersion !== 1 || report.status !== (result.status === 0 ? 'pass' : 'budget_exceeded')) throw new Error('Unsupported CLI schema or inconsistent result.');
@@ -71,7 +73,7 @@ function workspaceFile(workspace, relative) {
   return file;
 }
 function summary(report) {
-  return `## FW Mem Guard: ${report.status.toUpperCase()}\n\n| Memory | Baseline | Current | Change |\n|---|---:|---:|---:|\n` + ['flash','ram'].map(k=>`| ${k.toUpperCase()} | ${report.baseline[k]} B | ${report.current[k]} B | ${report.delta[k]} B |`).join('\n') + '\n\nFull JSON is stored on the runner. It can contain object paths; upload it only if you intend to share those paths.\n';
+  return `## FW Mem Guard: ${report.status.toUpperCase()}\n\n| Allocated sections (not budget extent) | Baseline | Current | Change |\n|---|---:|---:|---:|\n` + ['flash','ram'].map(k=>`| ${k.toUpperCase()} | ${report.baseline[k]} B | ${report.current[k]} B | ${report.delta[k]} B |`).join('\n') + '\n\nFull JSON is stored on the runner. It can contain object paths; upload it only if you intend to share those paths.\n';
 }
 function output(name, value) {
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
@@ -87,7 +89,7 @@ async function main(registry = releases) {
     if (fs.existsSync(reportPath)) throw new Error('Report path already exists; choose a new report filename.');
     const parent = fs.realpathSync(path.dirname(reportPath));
     if (parent !== workspace && !parent.startsWith(workspace+path.sep)) throw new Error('Report parent resolves outside the workspace.');
-    const version = process.env.INPUT_VERSION || '0.3.7';
+    const version = process.env.INPUT_VERSION || '0.6.0';
     const failOnBudget = process.env['INPUT_FAIL-ON-BUDGET-EXCEEDED'] || 'true';
     if (!['true','false'].includes(failOnBudget)) throw new Error('fail-on-budget-exceeded must be true or false.');
     if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Use an exact numeric CLI release version.');
@@ -107,7 +109,7 @@ async function main(registry = releases) {
     }
     const cli = unpack(archive, temporary, version);
     // Use the Action's Node runtime; no setup-node or global Node install required.
-    const result = spawnSync(process.execPath, [path.join(cli,'src/cli.js'),'compare',project,'--json'], {encoding:'utf8', timeout:120000, maxBuffer:4*1024*1024, cwd:workspace});
+    const result = spawnSync(process.execPath, [path.join(cli,'src/cli.js'),'compare',project,'--json'], {encoding:'utf8', timeout:120000, maxBuffer:maxReport, cwd:workspace});
     const report = validateResult(result);
     if (result.stderr?.trim()) process.stderr.write(result.stderr);
     fs.writeFileSync(reportPath, JSON.stringify(report,null,2)+'\n', {flag:'wx', mode:0o600});

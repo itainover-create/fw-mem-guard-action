@@ -1,114 +1,34 @@
 # FW Mem Guard Action
 
-Compare GNU Arm ELF/MAP firmware builds in CI, including verified Zephyr v3.7.0 `qemu_cortex_m3` and MicroPython v1.24.1 `NUCLEO_F411RE` examples. Enforce Flash/RAM usage and growth budgets before merging firmware changes.
+Compare two final GNU ld MAP files with matching little-endian ARM ELF32 files. For each firmware build, 0.6.0 budgets the occupied Flash and RAM extent, including alignment and placement gaps. The engine runs on a Linux x64 runner; the firmware target is ARM, not Linux x64. See [supported inputs](https://itainover-create.github.io/fw-mem-guard/SUPPORTED_INPUTS.html).
 
-Catch firmware Flash and RAM budget regressions in GitHub Actions using a saved
-`.fwmg.json` project.
-
-[GitHub Marketplace](https://github.com/marketplace/actions/fw-mem-guard-firmware-memory-budgets)
- · [Action v0.3.7 preview](https://github.com/itainover-create/fw-mem-guard-action/releases/tag/v0.3.7)
- · [Linux CLI download](https://github.com/itainover-create/fw-mem-guard/releases/tag/v0.3.7)
- · [Documentation](https://itainover-create.github.io/fw-mem-guard/)
-
-## Quick start
-
-Set up and review a project with FW Mem Guard first. Commit its `.fwmg.json` file
-and provision the baseline and current firmware files in your workflow, preserving
-the paths recorded in the project. Compile the current firmware before this step.
+Generate a .fwmg.json project in FW Mem Guard, review its baseline hashes, regions and budgets, provision its baseline/current files, then run the check after linking. Pin the Action to the full commit behind its verified v0.6.0 release. The tag syntax below locates the release; replace it with that commit when copying to a controlled build.
 
 ```yaml
 permissions:
   contents: read
-
 jobs:
   memory-budget:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # Add your firmware build and baseline retrieval steps here.
-      - name: Check firmware memory budgets
-        id: memory
-        uses: itainover-create/fw-mem-guard-action@a96092596041597a687c335dbaa90d5ed6ede5a7 # v0.3.7
+      # Build and provision the four firmware files referenced by firmware.fwmg.json here.
+      - name: Check firmware budgets
+        uses: itainover-create/fw-mem-guard-action@v0.6.0
         with:
           project: firmware.fwmg.json
-          version: 0.3.7
+          version: '0.6.0'
+          report: fwmg-result.json
 ```
 
-The Action downloads the compiled CLI from the public release and verifies its
-SHA-256 against the value pinned in the Action source before extraction and
-execution. Pin the Action to the full commit SHA for reproducible CI.
+CLI asset: [fw-mem-guard-0.6.0-linux-x64.tar.gz](https://github.com/itainover-create/fw-mem-guard/releases/download/v0.6.0/fw-mem-guard-0.6.0-linux-x64.tar.gz), SHA-256 `446158f79173cfaa78f77691c5cee55bcf4bc145a5ff8908816ac4b8a382ca13`. The Action checks this pin before extraction. To avoid a CLI download, set `cli-archive` to a local copy of the original tar.gz: altered bytes fail without a network fallback. Provision the Action and other build tools separately. The wrapper uses its Node 24 runtime. Linux x64, glibc 2.28+, compatible libstdc++, tar and gzip are required.
 
-## Inputs
+| Outcome | CLI exit | Default Action result |
+|---|---:|---|
+| Within all limits | 0 | pass |
+| Budget exceeded | 2 | failed check |
+| Input, digest or execution error | 1 | failed check |
 
-| Input | Default | Purpose |
-| --- | --- | --- |
-| `project` | `firmware.fwmg.json` | Existing workspace-relative project file. |
-| `version` | `0.3.7` | Exact CLI version present in `releases.json`. |
-| `cli-archive` | unset | Optional original CLI tar.gz, absolute or workspace-relative. |
-| `report` | `fwmg-result.json` | New workspace-relative JSON report; existing files are not overwritten. |
-| `fail-on-budget-exceeded` | `true` | Set `false` to warn on budget violations while still failing on errors. |
+`fail-on-budget-exceeded: 'false'` converts a budget violation to a warning; output `exit-code` stays 2. It does not suppress errors. To block merging, make the job a required check in branch protection or a ruleset. Missing outputs are not success. The Action writes a new workspace-relative JSON report and refuses to overwrite it. The fields `baseline/current/delta` are allocated-section sums; use `extent_totals` and validated budget checks for budget decisions. Reports can identify private files/symbols: do not upload them by default. There is no automatic firmware upload or telemetry.
 
-For warning-only adoption, add `fail-on-budget-exceeded: 'false'` under `with`.
-A budget violation then produces a GitHub warning and a workflow summary while
-retaining `result=budget-exceeded` and CLI `exit-code=2`. Infrastructure and input
-errors still fail. For enforcement, keep the default and make the job a required
-check; do not use `continue-on-error` to suppress failures.
-
-## Outputs
-
-| Output | Values |
-| --- | --- |
-| `result` | `pass`, `budget-exceeded`, or `error` |
-| `exit-code` | CLI result: `0` PASS, `2` budget exceeded, `1` error |
-| `report-path` | Absolute path of the validated JSON report, when available |
-
-Missing outputs must not be interpreted as PASS: runner/runtime failures can
-occur before the Action starts. Diagnostics on stderr do not override an otherwise
-valid CLI result. Full reports can include object paths and are not uploaded
-automatically.
-
-## Offline CLI provisioning
-
-Download the original `fw-mem-guard-0.3.7-linux-x64.tar.gz` and place it on the
-runner. Set `cli-archive` to that file. The same pinned digest is checked before
-extraction, and this path makes no CLI-download network requests. An invalid local
-archive fails without falling back to a download. Provision the Action source,
-runner and firmware dependencies separately for a disconnected environment.
-
-## Compatibility and validation
-
-- Linux x64 runner capable of executing the Action's Node 24 runtime; glibc 2.28+
-  and the runtime's libstdc++ dependencies. Archive extraction uses tar and gzip.
-  The Action uses its own Node runtime; no setup-node step is required.
-- Complete GNU ld MAP files paired with matching ARM ELF32 little-endian firmware.
-  This is firmware analysis, not analysis of Linux application executables.
-- The compiled CLI passed offline Rocky Linux 8 and Ubuntu 24.04 acceptance with
-  Node 22 and 24. The Action itself uses Node 24.
-- Real firmware validation includes MicroPython and Zephyr 3.7.0 qemu_cortex_m3,
-  including a controlled +256-byte RAM change attributed to its source object.
-  nRF Connect SDK, STM32CubeIDE and MCUXpresso-specific validation is still pending.
-
-[Public-download acceptance](https://github.com/itainover-create/fw-mem-guard-action/actions/runs/38305734028)
-passed on the exact v0.3.7 commit: pinned public archive, real MicroPython PASS,
-budget exit 2, warning-only, restored PASS and input-error handling.
-
-The Action is currently a pre-release. Its published tag and approved CLI bytes
-remain unchanged when documentation on main is updated.
-
-## License and privacy
-
-This repository contains only the MIT-licensed orchestration wrapper. The
-compiled CLI retains its own license; private engine source is not included.
-Memory comparison runs locally on the runner. Downloads use direct GitHub
-Releases URLs, with no Releases API call. Firewalls must also permit GitHub's
-release-download redirects.
-
-## Zephyr: select the final link outputs
-
-For each completed baseline/current build, select `build/zephyr/zephyr.map` together with `build/zephyr/zephyr.elf` from that same build. A custom build directory or sysbuild image changes the parent path; select the final pair within that image's `zephyr` directory.
-
-`zephyr_pre0.*`, `zephyr_pre1.*` and other `zephyr_pre*` files are intermediate linker stages. Do not combine them with the final files, even when their timestamps are close. Do not combine files from different images or builds. FW Mem Guard never substitutes paths automatically. File names alone do not establish provenance: existing MAP/ELF structural checks still apply, and renamed intermediate files cannot be identified reliably by their names.
-
-The next extension/CLI release adds an early, focused error for recognized intermediate filenames. In 0.3.7, a mixed pair may instead produce the general MAP/ELF mismatch diagnostic; reselect the final pair and rerun comparison.
-
-[Verified firmware configurations and evidence](https://itainover-create.github.io/fw-mem-guard/REAL_FIRMWARE.html#zephyr).
+The wrapper license does not replace the binary CLI's [Version 1 license](https://itainover-create.github.io/fw-mem-guard/LICENSE.txt). In particular, this is not a blanket grant of free institution-wide teaching use. Older packages retain their own terms.
