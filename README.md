@@ -11,7 +11,7 @@ jobs:
   memory-budget:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Build and provision the four firmware files referenced by firmware.fwmg.json here.
       - name: Check firmware budgets
         uses: itainover-create/fw-mem-guard-action@v0.6.0
