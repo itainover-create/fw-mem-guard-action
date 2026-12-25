@@ -2,7 +2,7 @@
 
 Compare two final GNU ld MAP files with matching little-endian ARM ELF32 files. For each firmware build, CLI 0.6.0 budgets the occupied Flash and RAM extent, including alignment and placement gaps. The engine runs on a Linux x64 runner; the firmware target is ARM, not Linux x64. See [supported inputs](https://itainover-create.github.io/fw-mem-guard/SUPPORTED_INPUTS.html).
 
-Generate a .fwmg.json project in FW Mem Guard, review its baseline hashes, regions and budgets, provision its baseline/current files, then run the check after linking. Pin the Action to the full commit behind its verified v0.6.1 release. The tag syntax below locates the release; replace it with that commit when copying to a controlled build. Action 0.6.1 runs Linux CLI 0.6.0; there is no CLI 0.6.1.
+Generate a .fwmg.json project in FW Mem Guard, review its baseline hashes, regions and budgets, provision its baseline/current files, then run the check after linking. Pin the Action to the full commit behind its verified v0.6.1 release. The tag syntax below locates the release; replace it with that commit when copying to a controlled build. Action 0.6.1 runs Linux CLI 0.6.0. The Action and the CLI have separate version numbers.
 
 ```yaml
 permissions:
