@@ -33,6 +33,8 @@ CLI asset: [fw-mem-guard-0.6.0-linux-x64.tar.gz](https://github.com/itainover-cr
 | Budget exceeded | 2 | failed check |
 | Input, digest or execution error | 1 | failed check |
 
+**Check failed? Find out what grew.** Open the baseline and the current `.map` file in the [browser map viewer](https://itainover-create.github.io/fw-mem-guard/linker-map-viewer.html). It lists the symbols and library objects behind the change and the reference that first pulled them in. The files stay on your computer.
+
 `fail-on-budget-exceeded: 'false'` converts a budget violation to a warning; output `exit-code` stays 2. It does not suppress errors. A failed job is not proof of merge enforcement. Require the exact check on the target branch, review bypass settings and test the rule on both failing and passing pull requests before making that claim. Missing outputs are not success. The log and the job summary list every budget check in the CLI report, exceeded budgets first, with the actual value, the limit and the bytes over the limit. They show region names from your linker script, so anyone who can open the run can read them. The Action writes a new workspace-relative JSON report and refuses to overwrite it. The fields `baseline/current/delta` are allocated-section sums; use `extent_totals` and validated budget checks for budget decisions. Reports can identify private files/symbols: do not upload them by default. There is no automatic firmware upload or telemetry.
 
 The wrapper license does not replace the binary CLI's [Version 1 license](https://itainover-create.github.io/fw-mem-guard/LICENSE.txt). In particular, this is not a blanket grant of free institution-wide teaching use. Older packages retain their own terms.
