@@ -2,7 +2,7 @@
 
 ## Four KiB of RAM. One byte between green and red.
 
-[See the verified Action 0.6.1 experiment](https://itainover-create.github.io/fw-mem-guard/github-action-memory-budget.html) and the [hosted checks](https://github.com/itainover-create/fw-mem-guard-action/actions/runs/51785386099). A passing test harness can include an expected budget failure. To see what that means in a code review, [trace an STM32 Flash regression](https://itainover-create.github.io/fw-mem-guard/newlib-nano-printf-float-flash.html) or [compare your own builds](https://itainover-create.github.io/fw-mem-guard/TRY_IT.html#your-builds). No board required.
+[See the verified Action 0.6.1 experiment](https://itainover-create.github.io/fw-mem-guard/github-action-memory-budget.html) and the [hosted checks](https://github.com/itainover-create/fw-mem-guard-action/actions/runs/51785386099). A passing test harness can include an expected budget failure. To see what that means in a code review, [open a blocked STM32 pull request](https://github.com/itainover-create/fw-mem-guard-pr-demo/pull/1), [read why it grew by 13,468 bytes](https://itainover-create.github.io/fw-mem-guard/newlib-nano-printf-float-flash.html) or [compare your own builds](https://itainover-create.github.io/fw-mem-guard/TRY_IT.html#your-builds). No board required.
 
 Compare two final GNU ld MAP files with matching little-endian ARM ELF32 files. For each firmware build, CLI 0.6.0 budgets the occupied Flash and RAM extent, including alignment and placement gaps. The engine runs on a Linux x64 runner; the firmware target is ARM, not Linux x64. See [supported inputs](https://itainover-create.github.io/fw-mem-guard/SUPPORTED_INPUTS.html).
 
