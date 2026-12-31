@@ -1,8 +1,12 @@
 # FW Mem Guard Action
 
+## Four KiB of RAM. One byte between green and red.
+
+[See the verified Action 0.6.1 experiment](https://itainover-create.github.io/fw-mem-guard/github-action-memory-budget.html) and the [hosted checks](https://github.com/itainover-create/fw-mem-guard-action/actions/runs/51785386099). A passing test harness can include an expected budget failure. To see what that means in a code review, [trace an STM32 Flash regression](https://itainover-create.github.io/fw-mem-guard/newlib-nano-printf-float-flash.html) or [compare your own builds](https://itainover-create.github.io/fw-mem-guard/TRY_IT.html#your-builds). No board required.
+
 Compare two final GNU ld MAP files with matching little-endian ARM ELF32 files. For each firmware build, CLI 0.6.0 budgets the occupied Flash and RAM extent, including alignment and placement gaps. The engine runs on a Linux x64 runner; the firmware target is ARM, not Linux x64. See [supported inputs](https://itainover-create.github.io/fw-mem-guard/SUPPORTED_INPUTS.html).
 
-Generate a .fwmg.json project in FW Mem Guard, review its baseline hashes, regions and budgets, provision its baseline/current files, then run the check after linking. Pin the Action to the full commit behind its verified v0.6.1 release. The tag syntax below locates the release; replace it with that commit when copying to a controlled build. Action 0.6.1 runs Linux CLI 0.6.0. The Action and the CLI have separate version numbers.
+Generate a .fwmg.json project in FW Mem Guard, review its baseline hashes, regions and budgets, provision its baseline/current files, then run the check after linking. Pin the Action to the full commit behind its verified v0.6.1 release. The example pins the Action by commit; also review and pin your checkout step before using it in a controlled build. Action 0.6.1 runs Linux CLI 0.6.0. The Action and the CLI have separate version numbers.
 
 ```yaml
 permissions:
@@ -14,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
       # Build and provision the four firmware files referenced by firmware.fwmg.json here.
       - name: Check firmware budgets
-        uses: itainover-create/fw-mem-guard-action@v0.6.1
+        uses: itainover-create/fw-mem-guard-action@5cf5847ff3301d18d3d860bbf7074ac6a80483f5 # v0.6.1
         with:
           project: firmware.fwmg.json
           version: '0.6.0' # Linux CLI version
@@ -29,6 +33,6 @@ CLI asset: [fw-mem-guard-0.6.0-linux-x64.tar.gz](https://github.com/itainover-cr
 | Budget exceeded | 2 | failed check |
 | Input, digest or execution error | 1 | failed check |
 
-`fail-on-budget-exceeded: 'false'` converts a budget violation to a warning; output `exit-code` stays 2. It does not suppress errors. To block merging, make the job a required check in branch protection or a ruleset. Missing outputs are not success. The log and the job summary list every budget check in the CLI report, exceeded budgets first, with the actual value, the limit and the bytes over the limit. They show region names from your linker script, so anyone who can open the run can read them. The Action writes a new workspace-relative JSON report and refuses to overwrite it. The fields `baseline/current/delta` are allocated-section sums; use `extent_totals` and validated budget checks for budget decisions. Reports can identify private files/symbols: do not upload them by default. There is no automatic firmware upload or telemetry.
+`fail-on-budget-exceeded: 'false'` converts a budget violation to a warning; output `exit-code` stays 2. It does not suppress errors. A failed job is not proof of merge enforcement. Require the exact check on the target branch, review bypass settings and test the rule on both failing and passing pull requests before making that claim. Missing outputs are not success. The log and the job summary list every budget check in the CLI report, exceeded budgets first, with the actual value, the limit and the bytes over the limit. They show region names from your linker script, so anyone who can open the run can read them. The Action writes a new workspace-relative JSON report and refuses to overwrite it. The fields `baseline/current/delta` are allocated-section sums; use `extent_totals` and validated budget checks for budget decisions. Reports can identify private files/symbols: do not upload them by default. There is no automatic firmware upload or telemetry.
 
 The wrapper license does not replace the binary CLI's [Version 1 license](https://itainover-create.github.io/fw-mem-guard/LICENSE.txt). In particular, this is not a blanket grant of free institution-wide teaching use. Older packages retain their own terms.
